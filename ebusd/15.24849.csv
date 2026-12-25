@@ -53,6 +53,8 @@ r3,Zusatzheizung,,p01_040_zusatzheizung_stellgrad,Zusatzheizung Stellgrad (01-04
 r3,Zusatzheizung,,p02_053_status_waermeerzeuger,Status Wärmeerzeuger (02-053),,15,0621,02b50044,,s,IGN:8,,,,,s,UCH,0=Abgeschaltet;1=Heizbetrieb;2=Vorlaufzeit Heizbetrieb;3=Spar Heizbetrieb;21=Vorlauftemperatur zu hoch/niedrig;22=Schaltdifferenz Handbetrieb überschritten;26=Bivalentabschaltung;28=Minimale AUS-Zeit;29=Minimale EIN-Zeit,,
 r3,Zusatzheizung,,p02_080_schaltzyklen,Schaltzyklen (02-080),,15,0621,02d00044,,s,IGN:6,,,,,s,HCD:4,,,
 r3,Zusatzheizung,,p02_081_betriebsstunden,Betriebsstunden (02-081),,15,0621,02d10044,,s,IGN:6,,,,minutes,s,UCH,,min,,,s,HCD:3,,h,
+[fp=1]r9,Zusatzheizung,,p04_027_ebus_waermeerzeuger_adresse,EBUS Wärmeerzeuger Adresse (04-027),,15,0621,049b0044,,s,IGN:8,,,,,s,UIN,0=kein;11=WE1;12=WE2;13=WE3;14=WE4;15=WE5;22=WE6;23=WE7;24=WE8,,
+[fp=1]w,Zusatzheizung,install,p04_027_ebus_waermeerzeuger_adresse,EBUS Wärmeerzeuger Adresse (04-027),,10,0623,049b0044,,,UIN,0=kein;11=WE1;12=WE2;13=WE3;14=WE4;15=WE5;22=WE6;23=WE7;24=WE8,,
 [fp=1]r9,Zusatzheizung,,p09_000_nachlaufzeit_waermeerzeuger_pumpe,Nachlaufzeit Wärmeerzeuger Pumpe (09-000),,15,0621,09800044,,s,IGN:8,,,,,s,SIN,10,min,
 [fp=1]w,Zusatzheizung,install,p09_000_nachlaufzeit_waermeerzeuger_pumpe,Nachlaufzeit Wärmeerzeuger Pumpe (09-000),,10,0623,09800044,,,SIN,10,min,
 [fp=1]r9,Zusatzheizung,,p09_004_einschaltverzoegerung_waermeerzeuger,Einschaltverzögerung Wärmeerzeuger (09-004),,15,0621,09840044,,s,IGN:8,,,,,s,SIN,10,min,
@@ -61,6 +63,10 @@ r9,Zusatzheizung,,p09_007_waermeerzeuger_typ,Wärmeerzeuger Typ (09-007),,15,062
 w,Zusatzheizung,install,p09_007_waermeerzeuger_typ,Wärmeerzeuger Typ (09-007),,10,0623,09870044,,,UIN,0=Kein Wärmeerzeuger aktiv;5=Wärmepumpe ohne Kühlfunktion;6=Wärmepumpe mit Kühlfunktion;1=Wert_1,,
 [fp=1]r9,Zusatzheizung,,p09_011_bedingte_freigabe_waermeerzeuger,Bedingte Freigabe Wärmeerzeuger (09-011),,15,0621,098b0044,,s,IGN:8,,,,,s,UCH,0=Frei;1=Gesperrt;2=TA > BiP;3=TA < BiP;4=WW Mod 1;5=WW Mod 2;6=WW Mod 3;7=WW Mod 4;8=TA < BiP oder WW Mod 1;9=TA < BiP oder WW Mod 2;10=TA < BiP oder WW Mod 3;11=TA < BiP oder WW Mod 4,,
 [fp=1]w,Zusatzheizung,install,p09_011_bedingte_freigabe_waermeerzeuger,Bedingte Freigabe Wärmeerzeuger (09-011),,10,0623,098b0044,,,UIN,0=Frei;1=Gesperrt;2=TA > BiP;3=TA < BiP;4=WW Mod 1;5=WW Mod 2;6=WW Mod 3;7=WW Mod 4;8=TA < BiP oder WW Mod 1;9=TA < BiP oder WW Mod 2;10=TA < BiP oder WW Mod 3;11=TA < BiP oder WW Mod 4,,
+[fp=1]r9,Zusatzheizung,,p09_012_aussentemperatur_freigabe_bivalenzpunkt,Außentemperatur Freigabe (Bivalenzpunkt) (09-012),,15,0621,098c0044,,s,IGN:8,,,,,s,SCH,2,°C,
+[fp=1]w,Zusatzheizung,install,p09_012_aussentemperatur_freigabe_bivalenzpunkt,Außentemperatur Freigabe (Bivalenzpunkt) (09-012),,10,0623,098c0044,,,SIN,2,°C,
+[fp=1]r9,Zusatzheizung,,p09_020_solltemperatur_handbetrieb,Solltemperatur Handbetrieb (09-020),,15,0621,09940044,,s,IGN:8,,,,,s,SIN,10,°C,
+[fp=1]w,Zusatzheizung,install,p09_020_solltemperatur_handbetrieb,Solltemperatur Handbetrieb (09-020),,10,0623,09940044,,,SIN,10,°C,
 [fp=1]r9,Zusatzheizung,,p09_021_abschaltdifferenz_waermeerzeuger_regelun,Abschaltdifferenz Wärmeerzeuger Regelung (09-021),,15,0621,09950044,,s,IGN:8,,,,,s,SIN,10,K,
 [fp=1]w,Zusatzheizung,install,p09_021_abschaltdifferenz_waermeerzeuger_regelun,Abschaltdifferenz Wärmeerzeuger Regelung (09-021),,10,0623,09950044,,,SIN,10,K,
 [fp=1]r9,Zusatzheizung,,p09_023_stillstandszeit_minimal_waermeerzeuger,Stillstandszeit minimal Wärmeerzeuger (09-023),,15,0621,09970044,,s,IGN:8,,,,,s,SIN,10,min,
@@ -69,6 +75,8 @@ w,Zusatzheizung,install,p09_007_waermeerzeuger_typ,Wärmeerzeuger Typ (09-007),,
 [fp=1]w,Zusatzheizung,install,p09_031_laufzeit_minimal_waermeerzeuger,Laufzeit minimal Wärmeerzeuger (09-031),,10,0623,099f0044,,,SIN,10,min,
 [fp=1]r9,Zusatzheizung,,p09_071_freigabe_bivalenzsperre_bei_smartgrid_zw,Freigabe Bivalenzsperre bei SmartGrid Zwangsladung (09-071),,15,0621,09c70044,,s,IGN:8,,,,,s,UIN,0=Sperre aktiv;1=Sperre deaktiviert,,
 [fp=1]w,Zusatzheizung,install,p09_071_freigabe_bivalenzsperre_bei_smartgrid_zw,Freigabe Bivalenzsperre bei SmartGrid Zwangsladung (09-071),,10,0623,09c70044,,,UIN,0=Sperre aktiv;1=Sperre deaktiviert,,
+[fp=1]r9,Zusatzheizung,,p09_074_externe_waermeerzeuger_sperre,Externe Wärmeerzeuger Sperre (09-074),,15,0621,09ca0044,,s,IGN:8,,,,,s,UCH,0=nicht_gesperrt;1=gesperrt,,
+[fp=1]w,Zusatzheizung,install,p09_074_externe_waermeerzeuger_sperre,Externe Wärmeerzeuger Sperre (09-074),,10,0623,09ca0044,,,UIN,0=nicht_gesperrt;1=gesperrt,,
 r9,Zusatzheizung,,p09_075_betriebswahl_waermeerzeuger,Betriebswahl Wärmeerzeuger (09-075),,15,0621,09cb0044,,s,IGN:8,,,,,s,UIN,0=Aus;1=Automatik;2=Handbetrieb_Heizen;3=Handbetrieb_Kuehlen;6=Waermequellenpumpe,,
 w,Zusatzheizung,install,p09_075_betriebswahl_waermeerzeuger,Betriebswahl Wärmeerzeuger (09-075),,10,0623,09cb0044,,,UIN,0=Aus;1=Automatik;2=Handbetrieb_Heizen;3=Handbetrieb_Kuehlen;6=Waermequellenpumpe,,
 [fp=1]r9,Zusatzheizung,,p10_031_maximaltemperatur_waermeerzeuger_vorlauf,Maximaltemperatur Wärmeerzeuger Vorlauf (10-031),,15,0621,0a9f0044,,s,IGN:8,,,,,s,SIN,10,°C,
@@ -79,8 +87,10 @@ r9,Zusatzheizung,,p10_076_applikationstyp_e_zusatzheizung,Applikationstyp E-Zusa
 w,Zusatzheizung,install,p10_076_applikationstyp_e_zusatzheizung,Applikationstyp E-Zusatzheizung (10-076),,10,0623,0acc0044,,,UIN,0=Kein WEZ;1=WEZ im Puffer;2=WEZ im Vorlauf WP,,
 [fp=1]r9,Zusatzheizung,,p17_010_leistung_heizstab,Leistung Heizstab (17-010),,15,0621,118a0044,,s,IGN:8,,,,,s,SIN,100,kW,
 r3,Zusatzheizung,,p23_001_heizenergie_kwh,Heizenergie kWh (23-001),,15,0621,17810044,,s,IGN:8,,,,,s,SIN,10,kWh,
+[fp=1]r3,Zusatzheizung,,p23_003_heizleistung_aktuell,Heizleistung aktuell (23-003),,15,0621,17830044,,s,IGN:8,,,,,s,SIN,100,kW,
 [fp=1]r3,Zusatzheizung,,p23_006_warmwasserenergie_kwh,Warmwasserenergie kWh (23-006),,15,0621,17860044,,s,IGN:8,,,,,s,SIN,10,kWh,
 r3,Zusatzheizung,,p23_010_heizenergie_mwh,Heizenergie MWh (23-010),,15,0621,178a0044,,s,IGN:8,,,,,s,UIN,,MWh,
+r3,Zusatzheizung,,p23_013_warmwasserenergie_mwh,Warmwasserenergie MWh (23-013),,15,0621,178d0044,,s,IGN:8,,,,,s,UIN,,MWh,
 # Heizkreis (aktiv)
 r3,Heizkreis,,p00_001_raumtemperatur,Raumtemperatur (00-001),,15,0621,0081004a,,s,IGN:8,,,,,s,SIN,10,°C,
 r1,Heizkreis,,p00_002_heizkreis_vorlauftemperatur,Heizkreis Vorlauftemperatur (00-002),,15,0621,0082004a,,s,IGN:8,,,,,s,SIN,10,°C,
@@ -331,6 +341,7 @@ r9,Stoerungen,,eintrag5,Störung 5,,15,0622,02da4040;02da4140;02da4240;02da4340,
 r9,Stoerungen,,eintrag6,Störung 6,,15,0622,02da5040;02da5140;02da5240;02da5340,quelle,s,UCH,1=Wärmepumpe,,,code,s,UCH,1=Er 56: Durchfluss Wärmequelle;2=Er 57: Frostschutz Wärmequelle;3=Er 58: Motorschutz Wärmequelle;5=Er 36: Hochdruck;8=Er 42: Frostschutz Wärmenutzung;9=Er 47: Abtaustörung;10=Er 39: Motorschutz Verdichter;11=Er 30: Phasenüberwachung;12=Er 50: Expansionsventil;16=Er 38: Heißgas;18=Er 37: Niederdruck;20=Er 91: Durchfluss Wärmenutzung;21=Er 90: Überhitzung;30=Er 80: Adresse WEZ 1;31=Er 81: Adresse WEZ 2;32=Er 82: Adresse WEZ 3;33=Er 83: Adresse WEZ 4;34=Er 84: Adresse WEZ 5;35=Er 85: Adresse WEZ 6;36=Er 86: Adresse WEZ 7;37=Er 87: Adresse WEZ 8;42=Er 71: Busstörung Raumbedienteil;98=Er 98: Elektro-Heizstab läuft als alleiniger Wärmeerzeuger;100=Er 200: Kondensationstemperatur zu tief;102=Er 202: Verdampfungstemp. zu tief;103=Er 203: Verdampfungstemp. zu hoch;104=Er 104: Summenstörung Wärmepumpe;108=Er 108: Außenteil Allgemein;109=Er 109: Verdichter überhitzt;129=Er 48: TQE Fühler/Verdampfer 1 defekt;130=Er 49: TQA Fühler/Verdampfer 2 defekt;143=Er 59: Fühlerbruch TWV + TWR;144=Er 60: Fühlerbruch TQA + TQE;240=Er 240: OTE erkennt keine Modbus-Platine;241=Er 241: Modbus-Kommunikationsfehler;242=Er 242: Kommunikationsstörung CAN-Bus,,Störcode OTE,datum,s,UIN,,,Tage seit 31.12.1899,zeit,s,UIN,,,Minuten seit Montag 0:00,status,s,UCH,,,WP Status,ta,s,SIN,10,°C,,tmk,s,SIN,10,°C,,tpo,s,SIN,10,°C,,tb,s,SIN,10,°C,,twv,s,SIN,10,°C,,twr,s,SIN,10,°C,,tqe,s,SIN,10,°C,,tqa,s,SIN,10,°C,,tpv,s,SIN,10,°C,,tsg_verdampfer,s,SIN,10,°C,,tsg_kompressor,s,SIN,10,°C,,thg,s,SIN,10,°C,,sw,s,SIN,10,°C,,pnd,s,SIN,10,bar,,phd,s,SIN,10,bar,
 # Anmeldung Fachpartner-Ebene - 04-042 Passworteingabe an Master 10 - verifiziert 2026-10-23
 w,Anlage,,passwort,Passworteingabe (04-042),,10,0623,04aa0040,,,UIN,,,
+w,Anlage,install,p04_043_ebene_einsteller,Ebene Einsteller (04-043),,10,0623,04ab0040,,,UIN,0=Benutzer,,Abmelden: 0 schreiben
 # Anforderung an die Wärmeerzeuger-Module (passiv mitgelesen) - Betriebsart steuert das Umschaltventil
 u,Waermepumpe,,anforderung,Anforderung an Wärmeerzeuger,10,03,0501,,vorlaufsoll,m,D2B,,°C,Vorlauf-Soll,,m,IGN:2,,,,leistung,m,UCH,,%,Leistungsanforderung,,m,IGN:1,,,,freigabe,m,UCH,,,,,m,IGN:2,,,,betriebsart,m,UCH,0=Heizen;1=Warmwasser,,Betriebsart / Stellung Umschaltventil
 u,Zusatzheizung,,anforderung,Anforderung an Wärmeerzeuger,10,13,0501,,vorlaufsoll,m,D2B,,°C,Vorlauf-Soll,,m,IGN:2,,,,leistung,m,UCH,,%,Leistungsanforderung,,m,IGN:1,,,,freigabe,m,UCH,,,,,m,IGN:2,,,,betriebsart,m,UCH,0=Heizen;1=Warmwasser,,Betriebsart / Stellung Umschaltventil

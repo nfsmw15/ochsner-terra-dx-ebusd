@@ -32,6 +32,8 @@ GLOBAL = {"00-000", "02-070", "02-071", "02-072", "02-073", "04-043", "04-045", 
 # settings writable from Home Assistant; all other writable params get access level "install"
 WRITABLE = {"02-070", "02-072", "03-001", "03-002", "03-012", "03-013", "03-021", "03-050", "03-051",
             "03-053", "05-000", "05-050", "05-051", "05-086", "06-027"}
+# heat generator specific groups/params: block 04 (WE_2) holds own values, not mirrors of block 02
+WE_OWN = {"09-", "23-", "04-027"}
 INACTIVE = {"Heizkreis_A", "Heizkreis_C"}  # heating circuits with application type 0: read on demand only
 ONE_BYTE = {0x00, 0x01, 0x80, 0xc1}
 SIGNED_1B = {0x01, 0xc1}
@@ -105,7 +107,10 @@ def field_for(d, b, values):
 
 
 def main():
-    out, scans = sys.argv[1], sys.argv[2:]
+    args = sys.argv[1:]
+    upstream = "--upstream" in args  # variant for john30/ebusd-configuration (PR 730), not for the own HA
+    args = [a for a in args if a != "--upstream"]
+    out, scans = args[0], args[1:]
     names, notes, status = T.load_names(), load_notes(), load_status()
     seen = {}
     for f in scans:
@@ -118,7 +123,12 @@ def main():
     fp_only = set()
     lvl = os.path.join(ROOT, "scan/level0.jsonl")
     if os.path.exists(lvl):
-        fp_only = {j["id"] for j in map(json.loads, open(lvl)) if j["r"][2:6] == "ff9f"}
+        lv = list(map(json.loads, open(lvl)))
+        fp_only = {j["id"] for j in lv if j["r"][2:6] == "ff9f"}
+        lv_ids = {j["id"] for j in lv}
+        # ids never read at level 0: inherit the condition of the same parameter in another block
+        fp_pn = {i[:4] for i in fp_only}
+        fp_only |= {i for i in seen if i not in lv_ids and i[:4] in fp_pn}
     rows, done = [["*[fp]", "Anlage", "", "p04_043_ebene_einsteller", "", "", "", "", "", "", "", ""]], {}
     for blk in BLOCKS:
         circuit, desc = BLOCKS[blk]
@@ -133,10 +143,16 @@ def main():
             key = (b[3], b[4], d["max"], d["min"])
             if b[3] == 0x1d or b[4] in (18, 60):
                 key += (d["sin"] // 20,)  # counters: mirrored copies match, other devices differ
+            if blk == 0x04 and (pn[:3] in WE_OWN or pn in WE_OWN):
+                # WE_2 has its own heat generator settings/counters (09-012 bivalence point 0.0 °C here vs
+                # -50 °C in block 02, hint by ChrisbyChA in PR 730): same format but own value -> keep
+                we2_own = True
+            else:
+                we2_own = False
             if (pn in GLOBAL) != (blk == 0x00) and pn in GLOBAL:
                 continue
             own = (pn, blk) in status  # own status per device, never a mirror
-            if not own and key in done.get(pn, ()):
+            if not own and not we2_own and key in done.get(pn, ()):
                 continue  # same parameter mirrored from an earlier block
             done.setdefault(pn, set()).add(key)
             short, long_, values = names.get(pn, ("", "", ""))
@@ -182,6 +198,10 @@ def main():
     rows.append(["# Anmeldung Fachpartner-Ebene - 04-042 Passworteingabe an Master 10 - verifiziert 2026-10-23"])
     rows.append(["w", "Anlage", "", "passwort", "Passworteingabe (04-042)", "", "10", "0623", "04aa0040",
                  "", "", "UIN", "", "", ""])
+    # logout: 04-043 = 0 drops back to user level, Fachpartner ids answer ff9f again right away
+    # (verified on AIR 29 C12A by ChrisbyChA, PR 730); the reply lacks the settable flag, so add it here
+    rows.append(["w", "Anlage", "install", "p04_043_ebene_einsteller", "Ebene Einsteller (04-043)", "", "10",
+                 "0623", "04ab0040", "", "", "UIN", "0=Benutzer", "", "Abmelden: 0 schreiben"])
 
     # TEM -> heat generator modules (03 = WE_1 heat pump, 13 = WE_2), sent cyclically; the module switches the
     # WW diverter itself from the operating mode byte (verified 2026-10-24: 1 during WW charge, 0 otherwise)
@@ -216,6 +236,9 @@ def main():
         rows.append(["r9", "Anlage", "", title, "%s (%s)" % (title.capitalize(), pn), "", "15", "0622", "%s0040;%s0140" % (ident, ident),
                      "", "s", "STR:20", "", "", ""])
 
+    if upstream:
+        rows = upstream_rows(rows)
+
     with open(out, "w", newline="", encoding="utf-8") as fh:
         fh.write("type,circuit,level,name,comment,qq,zz,pbsb,id,*name,part,type,divisor/values,unit,comment\n")
         fh.write("# Ochsner OTE / TEM controller, eBUS slave 15, MF=TEM ID=24849\n"
@@ -226,6 +249,53 @@ def main():
         for r in rows:
             w.writerow(r)
     print("%d Zeilen -> %s" % (len(rows), out))
+
+
+# upstream naming: TEM numbers the heating circuits by block 08/0a/0c = HK1/HK2/HK3 (as the display of an
+# AIR 29 C12A shows them, ChrisbyChA in PR 730); the own HA keeps the old circuit names (entity ids)
+RENAME = {"Heizkreis_A": "Heizkreis1", "Heizkreis": "Heizkreis2", "Heizkreis_C": "Heizkreis3"}
+# verified on an Ochsner AIR 29 C12A only (air source, defrost) by ChrisbyChA, PR 730
+FOREIGN = [
+    ["r3", "Waermepumpe", "", "p23_004_abtauenergie_kwh", "Abtauenergie kWh (23-004)", "", "15", "0621", "17840042",
+     "", "s", "IGN:8", "", "", "", "", "s", "SIN", "10", "kWh", "nur Luft/Wasser (AIR 29 C12A)"],
+    ["r3", "Waermepumpe", "", "p23_011_abtauenergie_mwh", "Abtauenergie MWh (23-011)", "", "15", "0621", "178b0042",
+     "", "s", "IGN:8", "", "", "", "", "s", "UIN", "", "MWh", "nur Luft/Wasser (AIR 29 C12A)"],
+]
+
+
+def upstream_rows(rows):
+    """HK1 (block 08) as a mirror of HK2 (block 0a), read only while HK1 is configured (07-076 >= 1);
+    renamed heating circuits; parameters verified on another unit only."""
+    out, mirror, hk1_ids = [], [], set()
+    for r in rows:
+        if len(r) > 8 and r[1] == "Heizkreis" and r[7] in ("0621", "0623") and r[8][6:8] == "4a":
+            m = list(r)
+            m[1] = "Heizkreis_A"
+            m[8] = r[8][:6] + "48"
+            if m[3] != "p07_076_applikationstyp_heizkreis":
+                m[0] = "[hk1=>=1]" + m[0]
+            mirror.append(m)
+            hk1_ids.add((m[7], m[8]))
+    for r in rows:
+        if len(r) > 1 and r[1] == "Heizkreis_A":
+            if (r[7], r[8]) in hk1_ids:
+                continue  # replaced by the mirrored definition
+            # own HK1 values found by the scan (e.g. 23-001): keep without the HK1 condition
+        out.append(r)
+        if r[:1] == ["# Heizkreis A (inaktiv)"]:
+            out[-1] = ["# Heizkreis 1 (Block 08) - Spiegel von Heizkreis 2 - gelesen nur wenn 07-076 HK1 >= 1"]
+            out.extend(mirror)
+        elif r[:1] == ["# Heizkreis (aktiv)"]:
+            out[-1] = ["# Heizkreis 2 (Block 0a)"]
+        elif r[:1] == ["# Heizkreis C (inaktiv)"]:
+            out[-1] = ["# Heizkreis 3 (Block 0c)"]
+        elif r[:1] == ["# Wärmepumpe (WE_1)"]:
+            out.extend(FOREIGN)
+    out.insert(1, ["*[hk1]", "Heizkreis_A", "", "p07_076_applikationstyp_heizkreis", "", "", "", "", "", "", "", ""])
+    for r in out:
+        if len(r) > 1 and r[1] in RENAME:
+            r[1] = RENAME[r[1]]
+    return out
 
 
 if __name__ == "__main__":

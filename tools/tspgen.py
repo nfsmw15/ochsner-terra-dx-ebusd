@@ -2,7 +2,8 @@
 """Convert the generated ebusd CSV (generated/15.24849.csv) to a TypeSpec (.tsp)
 file for the current john30/ebusd-configuration repo (src/tem/15.24849.tsp).
 
-Reuses the shared TEM templates (command/parameter1/TEM_P/number types) and emits
+Self-contained: defines its own reply header models (no import of tem/_templates.tsp, which
+john30/ebusd-configuration#630 rewrites) and emits
 one model per message with an explicit @id. Value lists become local enums.
 """
 import csv, re, sys, unicodedata
@@ -137,11 +138,15 @@ def add(circuit, cond, decos, nm, comment, body):
 for r in rows:
     typ, circuit, level, name, comment = r[0], r[1], r[2], r[3], r[4]
     qq, zz, pbsb, idhex = r[5], r[6], r[7], r[8]
-    cond = ""
-    mt = re.match(r"\[fp=1\](.*)", typ)
-    if mt:
-        cond = "fp"
-        typ = mt.group(1)
+    # message conditions as CSV prefixes: [fp=1] Fachpartner level, [hk1=>=1] heating circuit 1 configured
+    conds = []
+    while True:
+        mt = re.match(r"\[(\w+)=[^\]]*\](.*)", typ)
+        if not mt:
+            break
+        conds.append(mt.group(1))
+        typ = mt.group(2)
+    cond = ",".join(conds)
     nicec = comment or name
     flds = list(fields(r))
 
@@ -149,11 +154,12 @@ for r in rows:
     if typ.startswith("r") and pbsb == "0621" and len(flds) == 2:
         first, val = flds[0], flds[1]
         prefix = "parameter1" if first[2] == "IGN:8" else "paramc" if first[2] == "IGN:6" else None
+        ptype = {"parameter1": "phead", "paramc": "pheadc"}.get(prefix)
         if prefix:
             div = "" if "=" in val[3] else val[3]
             values = val[3] if "=" in val[3] else ""
             decos, tsptype = value_prop(val[2], div, val[4], values, pname=name)
-            body = ["  %s: %s;" % (prefix, prefix)]
+            body = ["  %s: %s;" % (prefix, ptype)]
             body += ["  %s" % d for d in decos]
             body.append("  value: %s;" % tsptype)
             add(circuit, cond, ["@id(%s)" % hexlist(id_bytes(pbsb, idhex))],
@@ -163,7 +169,7 @@ for r in rows:
     # --- operating-hours counter (0621): IGN:6 + minutes(UCH) + hours(HCD:3) ---
     if (typ.startswith("r") and pbsb == "0621" and len(flds) == 3
             and flds[0][2] == "IGN:6" and flds[2][2].startswith("HCD")):
-        body = ["  paramc: paramc;",
+        body = ["  paramc: pheadc;",
                 '  @unit("min")', "  minutes: UCH;",
                 '  @unit("h")', "  hours: HCD3;"]
         add(circuit, cond, ["@id(%s)" % hexlist(id_bytes(pbsb, idhex))],
@@ -180,6 +186,42 @@ for r in rows:
             decolist.append("@chain(0, %s)" % extra)
         decos, tsptype = value_prop(flds[0][2], "", "", "", pname=name)
         body = ["  %s" % d for d in decos] + ["  value: %s;" % tsptype]
+        add(circuit, cond, decolist, model_name(name), nicec, body)
+        continue
+
+    # --- write (0623): single value field, sent to master 10 ---
+    if typ == "w" and pbsb == "0623":
+        vf = flds[0] if flds else None
+        decolist = ["@write", "@zz(0x10)",
+                    "@id(%s)" % hexlist(id_bytes(pbsb, idhex))]
+        body = []
+        if vf:
+            fn, part, ft, fdiv, funit, fcom = vf
+            div = "" if "=" in fdiv else fdiv
+            values = fdiv if "=" in fdiv else ""
+            decos, tsptype = value_prop(ft, div, funit, values, pname=name)
+            body += ["  %s" % d for d in decos]
+            body.append("  value: %s;" % tsptype)
+        add(circuit, cond, decolist, model_name(name) + "Set", nicec, body)
+        continue
+
+    # --- error history (0622 chained, many slave fields) ---
+    if typ.startswith("r") and pbsb == "0622" and len(flds) > 1:
+        ids = idhex.split(";")
+        decolist = ["@id(%s)" % hexlist(id_bytes(pbsb, ids[0]))]
+        if len(ids) > 1:
+            extra = ", ".join("#[%s]" % hexlist(id_bytes(pbsb, i)[2:]) for i in ids[1:])
+            decolist.append("@chain(0, %s)" % extra)
+        body = []
+        for fn, part, ft, fdiv, funit, fcom in flds:
+            div = "" if "=" in fdiv else fdiv
+            values = fdiv if "=" in fdiv else ""
+            decos, tsptype = value_prop(ft, div, funit, values,
+                                        pname="%s_%s" % (name, fn))
+            if fcom:
+                body.append("  /** %s */" % fcom)
+            body += ["  %s" % d for d in decos]
+            body.append("  %s: %s;" % (ident(fn).lower() or "value", tsptype))
         add(circuit, cond, decolist, model_name(name), nicec, body)
         continue
 
@@ -214,29 +256,104 @@ _namecount = Counter(m[3] for m in models)
 models = [(m[0], m[1], m[2], m[3] + model_name(m[0]) if _namecount[m[3]] > 1 else m[3],
            m[4], m[5]) for m in models]
 
+def hk1_model():
+    """read model of 07-076 Applikationstyp in Heizkreis1 (condition source for the HK1 mirror)."""
+    for c, cond, decos, nm, comment, body in models:
+        if c == "Heizkreis1" and "(07-076)" in comment and "@write" not in decos:
+            return nm
+    raise SystemExit("hk1 condition without Heizkreis1 07-076 read")
+
+# reply header of a direct read: parameter number, type, unit, max, min (then the value);
+# own definitions so the file does not depend on tem/_templates.tsp
+HEADER = """  /** Datentyp */
+  enum Values_ptype {
+    none: 0x00,
+    signed: 0x01,
+    on_off: 0x02,
+    Zeit: 0x04,
+    selection: 0x09,
+    Temperatur: 0x0d,
+    Leistung: 0x0e,
+    counter: 0x1d,
+    Dauer: 0x40,
+    TemperaturSchwelle: 0x4d,
+    TemperaturSoll: 0x8d,
+    range: 0xc0,
+    range_signed: 0xc1,
+  }
+
+  /** Einheit */
+  enum Values_punit {
+    none: 0x00,
+    _C: 0x02,
+    K: 0x04,
+    __0: 0x08,
+    h: 0x0a,
+    min: 0x0c,
+    kW: 0x10,
+    kWh: 0x12,
+    hh_mm: 0x2a,
+    l_min: 0x34,
+    MWh: 0x3c,
+  }
+
+  /** Datentyp */
+  @values(Values_ptype)
+  scalar ptype extends UCH;
+
+  /** Einheit */
+  @values(Values_punit)
+  scalar punit extends UCH;
+
+  /** Maximum */
+  scalar pmax extends SIN;
+
+  /** Minimum */
+  scalar pmin extends SIN;
+
+  /** Parameternummer, Datentyp und Einheit */
+  model pcommand {
+    tem_p: TEM_P;
+    type: ptype;
+    unit: punit;
+  }
+
+  /** Antwortkopf eines Parameters (Nummer, Typ, Einheit, Max, Min) */
+  model phead {
+    command: pcommand;
+    max: pmax;
+    min: pmin;
+  }
+
+  /** Antwortkopf eines Zählers (Nummer, Typ, Einheit, Zählerart) */
+  model pheadc {
+    command: pcommand;
+    max: pmax;
+  }
+""".splitlines()
+
 # ---- emit ------------------------------------------------------------------
 def emit():
     out = []
     out.append('import "@ebusd/ebus-typespec";')
-    out.append('import "./_templates.tsp";')
     out.append("using Ebus;")
     out.append("using Ebus.Num;")
     out.append("using Ebus.Dtm;")
     out.append("using Ebus.Str;")
+    out.append("using Ebus.Contrib;")
     out.append("namespace Tem;")
     out.append("")
     out.append("// Ochsner TERRA DX 5 HCUA (TEM controller), eBUS slave 15, MF=TEM ID=24849, SW 6.05 HW 3.03.")
+    out.append("// Reads, writes and the Fachpartner login/logout also confirmed on an Ochsner AIR 29 C12A")
+    out.append("// (OTE plus, SW 6.05 HW 1.02); defrost energy (23-004/23-011) and heating circuit 1 are")
+    out.append("// from that unit. Heating circuit 1 (block 08) mirrors circuit 2 (block 0a) and is only read")
+    out.append("// while its application type 07-076 is set (>= 1).")
     out.append("// Reverse engineered via the direct-id scheme (GG,0x80+param,00,0x40+block); the menu-list")
     out.append("// ids are unreliable on this unit. Settings marked with the Fachpartner condition are only")
-    out.append("// read while access level 04-043 is Fachpartner/OEM. Writes and the error history (0622")
-    out.append("// multi-part) are intentionally omitted here. Other Ochsner/TEM units may differ.")
+    out.append("// read while access level 04-043 is Fachpartner/OEM. Writes (0623, to master 0x10) and")
+    out.append("// the error history (0622 chained) are included. Other Ochsner/TEM units may differ.")
     out.append("namespace _24849 {")
-    out.append("  /** 6-byte parameter prefix for counters (group,value,type,unit,max) */")
-    out.append("  model paramc {")
-    out.append("    command: command;")
-    out.append("    max: maxs;")
-    out.append("  }")
-    out.append("")
+    out.extend(HEADER)
     # enums
     for en, members in enums.items():
         out.append("  enum %s {" % en)
@@ -256,8 +373,10 @@ def emit():
             if c != circ:
                 continue
             out.append("    /** %s */" % comment)
-            if cond == "fp":
-                out.append('    @condition(Anlage.P04043EbeneEinsteller.value, "Fachpartner", "OEM")')
+            if "hk1" in cond.split(","):
+                out.append('    @condition(Heizkreis1.%s.value, ">=1")' % hk1_model())
+            if "fp" in cond.split(","):
+                out.append('    @condition(Anlage.P04043EbeneEinsteller.value, ">=1")')
             for d in decos:
                 out.append("    %s" % d)
             out.append("    model %s {" % nm)
