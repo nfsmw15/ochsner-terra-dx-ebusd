@@ -263,6 +263,12 @@ FOREIGN = [
 ]
 
 
+# mixer-only parameters: a pump circuit answers ff9f with zeros (decoded as value 0, ChrisbyChA in PR 730),
+# so they are read only while 07-076 of the circuit is a mixer circuit (3-8)
+MIXER = {"0195", "0780", "0785"}  # 01-021 Mischer, 07-000 Proportionalbereich, 07-005 Heizkreistyp
+MIXER_COND = "3-8"
+
+
 def upstream_rows(rows):
     """HK1 (block 08) as a mirror of HK2 (block 0a), read only while HK1 is configured (07-076 >= 1);
     renamed heating circuits; parameters verified on another unit only."""
@@ -272,7 +278,9 @@ def upstream_rows(rows):
             m = list(r)
             m[1] = "Heizkreis_A"
             m[8] = r[8][:6] + "48"
-            if m[3] != "p07_076_applikationstyp_heizkreis":
+            if m[8][:4] in MIXER:
+                m[0] = "[hk1=%s]" % MIXER_COND + m[0]
+            elif m[3] != "p07_076_applikationstyp_heizkreis":
                 m[0] = "[hk1=>=1]" + m[0]
             mirror.append(m)
             hk1_ids.add((m[7], m[8]))
@@ -281,6 +289,10 @@ def upstream_rows(rows):
             if (r[7], r[8]) in hk1_ids:
                 continue  # replaced by the mirrored definition
             # own HK1 values found by the scan (e.g. 23-001): keep without the HK1 condition
+        if len(r) > 8 and r[1] == "Heizkreis" and r[8][:4] in MIXER:
+            r = ["[hk2=%s]" % MIXER_COND + r[0]] + r[1:]
+        if len(r) > 8 and r[1] == "Heizkreis_C" and r[8][:4] in MIXER:
+            r = ["[hk3=%s]" % MIXER_COND + r[0]] + r[1:]
         out.append(r)
         if r[:1] == ["# Heizkreis A (inaktiv)"]:
             out[-1] = ["# Heizkreis 1 (Block 08) - Spiegel von Heizkreis 2 - gelesen nur wenn 07-076 HK1 >= 1"]
@@ -291,7 +303,11 @@ def upstream_rows(rows):
             out[-1] = ["# Heizkreis 3 (Block 0c)"]
         elif r[:1] == ["# Wärmepumpe (WE_1)"]:
             out.extend(FOREIGN)
-    out.insert(1, ["*[hk1]", "Heizkreis_A", "", "p07_076_applikationstyp_heizkreis", "", "", "", "", "", "", "", ""])
+    for n, circ in ((3, "Heizkreis_C"), (2, "Heizkreis"), (1, "Heizkreis_A")):
+        used = any(r and r[0].startswith("[hk%d=" % n) or (r and "][hk%d=" % n in r[0]) for r in out)
+        if used:
+            out.insert(1, ["*[hk%d]" % n, circ, "", "p07_076_applikationstyp_heizkreis",
+                           "", "", "", "", "", "", "", ""])
     for r in out:
         if len(r) > 1 and r[1] in RENAME:
             r[1] = RENAME[r[1]]

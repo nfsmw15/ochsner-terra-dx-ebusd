@@ -141,12 +141,12 @@ for r in rows:
     # message conditions as CSV prefixes: [fp=1] Fachpartner level, [hk1=>=1] heating circuit 1 configured
     conds = []
     while True:
-        mt = re.match(r"\[(\w+)=[^\]]*\](.*)", typ)
+        mt = re.match(r"\[(\w+)=([^\]]*)\](.*)", typ)
         if not mt:
             break
-        conds.append(mt.group(1))
-        typ = mt.group(2)
-    cond = ",".join(conds)
+        conds.append((mt.group(1), mt.group(2)))
+        typ = mt.group(3)
+    cond = tuple(conds)
     nicec = comment or name
     flds = list(fields(r))
 
@@ -256,12 +256,12 @@ _namecount = Counter(m[3] for m in models)
 models = [(m[0], m[1], m[2], m[3] + model_name(m[0]) if _namecount[m[3]] > 1 else m[3],
            m[4], m[5]) for m in models]
 
-def hk1_model():
-    """read model of 07-076 Applikationstyp in Heizkreis1 (condition source for the HK1 mirror)."""
+def hk_model(n):
+    """read model of 07-076 Applikationstyp in heating circuit n (condition source)."""
     for c, cond, decos, nm, comment, body in models:
-        if c == "Heizkreis1" and "(07-076)" in comment and "@write" not in decos:
+        if c == "Heizkreis%d" % n and "(07-076)" in comment and "@write" not in decos:
             return nm
-    raise SystemExit("hk1 condition without Heizkreis1 07-076 read")
+    raise SystemExit("hk%d condition without Heizkreis%d 07-076 read" % (n, n))
 
 # reply header of a direct read: parameter number, type, unit, max, min (then the value);
 # own definitions so the file does not depend on tem/_templates.tsp
@@ -373,10 +373,15 @@ def emit():
             if c != circ:
                 continue
             out.append("    /** %s */" % comment)
-            if "hk1" in cond.split(","):
-                out.append('    @condition(Heizkreis1.%s.value, ">=1")' % hk1_model())
-            if "fp" in cond.split(","):
-                out.append('    @condition(Anlage.P04043EbeneEinsteller.value, ">=1")')
+            for cname, cval in cond:
+                mh = re.match(r"hk(\d)$", cname)
+                if mh:
+                    n = int(mh.group(1))
+                    out.append('    @condition(Heizkreis%d.%s.value, "%s")' % (n, hk_model(n), cval))
+                elif cname == "fp":
+                    out.append('    @condition(Anlage.P04043EbeneEinsteller.value, ">=1")')
+                else:
+                    raise SystemExit("unknown condition " + cname)
             for d in decos:
                 out.append("    %s" % d)
             out.append("    model %s {" % nm)
